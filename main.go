@@ -13,28 +13,39 @@ func main(){
 		fmt.Errorf("Error: %v", err)
 		os.Exit(1)
 	}
-	defer file.Close()
+	ch := getLinesChannel(file)
+	for line := range ch {
+		fmt.Printf("read: %v\n", line)
+	}
+}
 
+func getLinesChannel(f io.ReadCloser) <-chan string {
+
+	msgs := make(chan string)
 	eight := make([]byte, 8)
 	var cline string
 
-	for {
+	go func() {
+		defer close(msgs)
+		defer f.Close()
+		for {
+			n, err := f.Read(eight)
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				fmt.Errorf("Error: %v", err)
+				break
+			}
 
-		_, err := file.Read(eight)
-		if err == io.EOF {
-			os.Exit(0)
+			newstr := string(eight[:n])
+			list := strings.Split(newstr, "\n")
+			for i := 0; i < len(list)-1; i++{
+				msgs <- cline + list[i]
+				cline = ""
+			}
+			cline += list[len(list) - 1]
 		}
-		if err != nil {
-			fmt.Errorf("Error: %v", err)
-			os.Exit(1)
-		}
-
-		newstr := string(eight)
-		list := strings.Split(newstr, "\n")
-		cline += list[0]
-		if len(list) >= 2{
-			fmt.Printf("read: %v\n", cline)
-			cline = list[1]
-		}
-	}
+	}()
+	return msgs
 }
